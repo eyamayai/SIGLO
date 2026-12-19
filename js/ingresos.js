@@ -344,6 +344,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const rowValues = [];
 
     block.forEach(row => {
+      // El título Serie y el número de página son texto de interfaz, no equipos.
+      if (/^P[aá]gina\s*:?\s*\d+/i.test(row.text) ||
+          (row.items.some(item => /^Material$/i.test(item.text)) &&
+           row.items.some(item => /^Serie$/i.test(item.text)))) return;
       const fragments = row.items
         .filter(item => item.x >= layout.serieMin && item.x < layout.serieMax)
         .map(item => item.text)
@@ -401,9 +405,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     starts.forEach((start, position) => {
       const endIndex = position + 1 < starts.length ? starts[position + 1].index : rows.length;
-      const rawBlock = rows.slice(start.index, endIndex);
+      // No mezclar el último material de una página con encabezados de la siguiente.
+      const currentPage = rows[start.index].pageNumber;
+      const rawBlock = rows.slice(start.index, endIndex)
+        .filter(row => row.pageNumber === currentPage);
+      // Los pies "Página 1 de 17" no llevan dos puntos: antes se leían como seriales.
       const footerIndex = rawBlock.findIndex(row =>
-        /Firma Resp\.|Firma Técnico|DOMINION COLOMBIA SAS|Calle 94A|Bogot[aá]|NIT:|P[aá]gina:/i.test(row.text)
+        /Firma Resp\.|Firma Técnico|DOMINION COLOMBIA SAS|Calle 94A|Bogot[aá]|NIT:|P[aá]gina\s*:?\s*\d+(?:\s+de\s+\d+)?/i.test(row.text)
       );
       const block = footerIndex >= 0 ? rawBlock.slice(0, footerIndex) : rawBlock;
       if (!block.length) return;
